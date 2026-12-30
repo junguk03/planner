@@ -194,7 +194,7 @@ export default function Home() {
 
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (session?.user) {
-        // Arrived from the sign-up confirmation or password-reset email: that link is the
+        // Arrived from the password-reset email: that link is the
         // login, so keep the session instead of signing out as "not remembered".
         if (openedFromAuthLink) sessionStorage.setItem('activeSession', 'true');
         const remembered = localStorage.getItem('rememberMe') === 'true';
