@@ -10,7 +10,7 @@ export const openedFromRecoveryLink =
   /(^|[#?&])type=recovery(&|$)/.test(window.location.hash + window.location.search);
 
 // True when the page was opened from any emailed link that signs the user in
-// (sign-up confirmation, password reset): the URL carries the new session.
+// (e.g. password reset): the URL carries the new session.
 export const openedFromAuthLink =
   typeof window !== 'undefined' && /(^|[#&])access_token=/.test(window.location.hash);
 
