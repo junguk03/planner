@@ -14,6 +14,8 @@ type Props = {
   weekMode?: boolean;
   /** e.g. "11월" — shown in the title in month mode */
   monthLabel?: string;
+  /** First and last date (YYYY-MM-DD) that `events` covers in month mode; the date filter can't go outside it */
+  monthRange?: { from: string; to: string };
   onClose: () => void;
   /** Resolves to true when the copy was done (the window then closes) */
   onBatchCopy: (events: Event[], mode: 'weekly' | 'daily', options: { startDate?: string; endDate?: string; targetDate?: string }) => Promise<boolean>;
@@ -21,7 +23,7 @@ type Props = {
   onEditEvent: (event: Event) => void;
 };
 
-export default function SelectMode({ events, weekMode = false, monthLabel, onClose, onBatchCopy, onBatchDelete, onEditEvent }: Props) {
+export default function SelectMode({ events, weekMode = false, monthLabel, monthRange, onClose, onBatchCopy, onBatchDelete, onEditEvent }: Props) {
   const backdrop = useBackdropClose(onClose);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [copyMode, setCopyMode] = useState<CopyMode>(null);
@@ -33,10 +35,16 @@ export default function SelectMode({ events, weekMode = false, monthLabel, onClo
   // ── Month mode: date filter ───────────────────────────────────────────────
   const [filterFrom, setFilterFrom] = useState('');
   const [filterTo, setFilterTo] = useState('');
-  const isFiltered = !weekMode && filterFrom !== '';
+  const isFiltered = !weekMode && (filterFrom !== '' || filterTo !== '');
+  // The picker's min/max doesn't stop typed dates. `events` only holds this month, so a
+  // wider range would silently act on part of it: select nothing and say so instead.
+  const outsideMonth = (date: string) =>
+    !!monthRange && date !== '' && (date < monthRange.from || date > monthRange.to);
+  const filterOutside = !weekMode && (outsideMonth(filterFrom) || outsideMonth(filterTo));
 
   // Events to display after filter (for month mode with filter active)
   const filteredEvents = (() => {
+    if (filterOutside) return [];
     if (!isFiltered) return events;
     return events.filter((ev) => {
       if (ev.date < filterFrom) return false;
@@ -282,11 +290,13 @@ export default function SelectMode({ events, weekMode = false, monthLabel, onClo
             <>
               {/* Date filter */}
               <div className="mb-4 rounded-lg border border-border/60 bg-card-hover/40 px-3 py-3">
-                <div className="mb-2 text-xs font-medium text-muted">날짜 필터</div>
+                <div className="mb-2 text-xs font-medium text-muted">날짜 필터 ({monthLabel ?? '이번 달'} 안에서만)</div>
                 <div className="flex items-center gap-2">
                   <input
                     type="date"
                     value={filterFrom}
+                    min={monthRange?.from}
+                    max={monthRange?.to}
                     onChange={(e) => { setFilterFrom(e.target.value); setSelectedIds(new Set()); }}
                     className="flex-1 rounded-lg border border-border bg-background px-2 py-1.5 text-sm outline-none focus:border-primary"
                   />
@@ -294,10 +304,12 @@ export default function SelectMode({ events, weekMode = false, monthLabel, onClo
                   <input
                     type="date"
                     value={filterTo}
+                    min={monthRange?.from}
+                    max={monthRange?.to}
                     onChange={(e) => { setFilterTo(e.target.value); setSelectedIds(new Set()); }}
                     className="flex-1 rounded-lg border border-border bg-background px-2 py-1.5 text-sm outline-none focus:border-primary"
                   />
-                  {filterFrom && (
+                  {isFiltered && (
                     <button
                       onClick={() => { setFilterFrom(''); setFilterTo(''); setSelectedIds(new Set()); }}
                       className="shrink-0 rounded-md p-1 text-muted hover:text-foreground"
@@ -309,7 +321,12 @@ export default function SelectMode({ events, weekMode = false, monthLabel, onClo
                     </button>
                   )}
                 </div>
-                {filterFrom && (() => {
+                {filterOutside && (
+                  <div className="mt-2 text-center text-xs text-danger">
+                    {monthLabel ?? '이번 달'} 날짜만 고를 수 있습니다. 다른 달은 그 달로 이동해서 선택해 주세요.
+                  </div>
+                )}
+                {isFiltered && !filterOutside && (() => {
                   const dupes = getDuplicates();
                   return dupes.length > 0 ? (
                     <button
@@ -329,7 +346,7 @@ export default function SelectMode({ events, weekMode = false, monthLabel, onClo
               </div>
 
               {/* Filtered: individual events by date */}
-              {isFiltered && (
+              {isFiltered && !filterOutside && (
                 <>
                   {!filteredGroups || filteredGroups.length === 0 ? (
                     <div className="py-8 text-center text-sm text-muted">해당 날짜에 이벤트가 없습니다</div>

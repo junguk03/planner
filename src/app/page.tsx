@@ -1276,6 +1276,7 @@ export default function Home() {
             events={selectEvents}
             weekMode={view === 'week'}
             monthLabel={`${month + 1}월`}
+            monthRange={{ from: fmtDate(new Date(year, month, 1)), to: fmtDate(new Date(year, month + 1, 0)) }}
             onClose={() => setSelectModeOpen(false)}
             onBatchCopy={batchCopy}
             onBatchDelete={batchDelete}
